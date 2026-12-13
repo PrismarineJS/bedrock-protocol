@@ -1,3 +1,6 @@
+## 3.62.0
+* [1.26.70 support (#849)](https://github.com/PrismarineJS/bedrock-protocol/commit/5d7f70d88f06b24c8e76a1c7bc25d7e55055db6b) (thanks @github-actions[bot])
+
 ## 3.61.0
 * [1.26.60 support (#842)](https://github.com/PrismarineJS/bedrock-protocol/commit/d1cae607381164cf2c69e4222c774039629eeed8) (thanks @github-actions[bot])
 * [nethernet: Fall back to the default signalling host when the regional one doesn't resolve (#839)](https://github.com/PrismarineJS/bedrock-protocol/commit/c9e1fbf21dc6abde8d89920996575791b79e66cf) (thanks @ExtReMLapin)
