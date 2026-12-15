@@ -303,9 +303,7 @@ class Client extends Connection {
     try {
       var des = this.deserializer.parsePacketBuffer(packet) // eslint-disable-line
     } catch (e) {
-      // Dump information about the packet only if user is not handling error event.
-      if (this.listenerCount('error') === 0) this.deserializer.dumpFailedBuffer(packet)
-      this.emit('error', e)
+      this.onPacketError(e)
       return
     }
     const pakData = { name: des.data.name, params: des.data.params }
@@ -329,8 +327,7 @@ class Client extends Connection {
           this.status = ClientStatus.Initializing
           this.emit('join')
         } catch (error) {
-          this.emit('error', error)
-          this.close()
+          this.onPacketError(error)
           return
         }
         break

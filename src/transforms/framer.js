@@ -99,10 +99,12 @@ class Framer {
     let offset = 0
     while (offset < buffer.byteLength) {
       const { value, size } = readVarInt(buffer, offset)
-      const dec = Buffer.allocUnsafe(value)
       offset += size
-      offset += buffer.copy(dec, 0, offset, offset + value)
-      packets.push(dec)
+      if (value <= 0 || value > buffer.byteLength - offset) {
+        throw new RangeError('Invalid batch packet length')
+      }
+      packets.push(Buffer.from(buffer.subarray(offset, offset + value)))
+      offset += value
     }
     return packets
   }

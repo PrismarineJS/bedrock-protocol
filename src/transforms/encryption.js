@@ -62,37 +62,41 @@ function createDecryptor (client, iv) {
   client.receiveCounter = client.receiveCounter || 0n
 
   function verify (chunk) {
-    const packet = chunk.slice(0, chunk.length - 8)
-    const checksum = chunk.slice(chunk.length - 8, chunk.length)
-    const computedCheckSum = computeCheckSum(packet, client.receiveCounter, client.secretKeyBytes)
-    client.receiveCounter++
-
-    if (!checksum.equals(computedCheckSum)) {
-      client.emit('error', Error(`Checksum mismatch ${checksum.toString('hex')} != ${computedCheckSum.toString('hex')}`))
-      client.disconnect('disconnectionScreen.badPacket')
-      return
-    }
-
     let buffer
-    if (client.features.compressorInHeader) {
-      switch (packet[0]) {
-        case 0:
-          buffer = Zlib.inflateRawSync(packet.slice(1), { chunkSize: 512000 })
-          break
-        case 255:
-          buffer = packet.slice(1)
-          break
-        default:
-          client.emit('error', Error(`Unsupported compressor: ${packet[0]}`))
+    try {
+      const packet = chunk.slice(0, chunk.length - 8)
+      const checksum = chunk.slice(chunk.length - 8, chunk.length)
+      const computedCheckSum = computeCheckSum(packet, client.receiveCounter, client.secretKeyBytes)
+      client.receiveCounter++
+
+      if (!checksum.equals(computedCheckSum)) {
+        throw Error(`Checksum mismatch ${checksum.toString('hex')} != ${computedCheckSum.toString('hex')}`)
       }
-    } else {
-      buffer = Zlib.inflateRawSync(packet, { chunkSize: 512000 })
+
+      if (client.features.compressorInHeader) {
+        switch (packet[0]) {
+          case 0:
+            buffer = Zlib.inflateRawSync(packet.slice(1), { chunkSize: 512000 })
+            break
+          case 255:
+            buffer = packet.slice(1)
+            break
+          default:
+            throw Error(`Unsupported compressor: ${packet[0]}`)
+        }
+      } else {
+        buffer = Zlib.inflateRawSync(packet, { chunkSize: 512000 })
+      }
+    } catch (error) {
+      client.onPacketError(error)
+      return
     }
 
     client.onDecryptedPacket(buffer)
   }
 
   client.decipher.on('data', verify)
+  client.decipher.on('error', error => client.onPacketError(error))
 
   return (blob) => {
     client.decipher.write(blob)

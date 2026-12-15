@@ -177,24 +177,47 @@ class Connection extends EventEmitter {
   }
 
   onDecryptedPacket = (buf) => {
-    const packets = Framer.getPackets(buf)
+    let packets
+    try {
+      packets = Framer.getPackets(buf)
+    } catch (error) {
+      this.onPacketError(error)
+      return
+    }
     for (const packet of packets) {
       this.readPacket(packet)
     }
   }
 
+  onPacketError (error) {
+    if (this._closed) return
+    try {
+      if (this.listenerCount('error')) this.emit('error', error)
+      else debug('Invalid inbound packet', error)
+    } finally {
+      this.close('Invalid packet')
+    }
+  }
+
   handle (buffer) { // handle encapsulated
+    if (this._closed) return
     if (!this.batchHeader || buffer[0] === this.batchHeader) { // wrapper
       if (this.encryptionEnabled) {
         this.decrypt(buffer.slice(1))
       } else {
-        const packets = Framer.decode(this, buffer)
+        let packets
+        try {
+          packets = Framer.decode(this, buffer)
+        } catch (error) {
+          this.onPacketError(error)
+          return
+        }
         for (const packet of packets) {
           this.readPacket(packet)
         }
       }
     } else {
-      throw Error('Bad packet header ' + buffer[0])
+      this.onPacketError(Error('Bad packet header ' + buffer[0]))
     }
   }
 }
