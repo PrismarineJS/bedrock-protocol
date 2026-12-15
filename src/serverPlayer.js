@@ -189,7 +189,7 @@ class Player extends Connection {
       return
     }
 
-    this.inLog?.(des.data.name, serialize(des.data.params))
+    this.inLog?.(des.data.name, des.data.name === 'login' ? '[credentials omitted]' : serialize(des.data.params))
 
     switch (des.data.name) {
       // This is the first packet on 1.19.30 & above

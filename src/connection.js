@@ -86,7 +86,7 @@ class Connection extends EventEmitter {
   }
 
   write (name, params) {
-    this.outLog?.(name, params)
+    this.outLog?.(name, name === 'login' ? '[credentials omitted]' : params)
     this._processOutbound(name, params)
     const batch = new Framer(this)
     const packet = this.serializer.createPacketBuffer({ name, params })
@@ -100,7 +100,7 @@ class Connection extends EventEmitter {
   }
 
   queue (name, params) {
-    this.outLog?.('Q <- ', name, params)
+    this.outLog?.('Q <- ', name, name === 'login' ? '[credentials omitted]' : params)
     this._processOutbound(name, params)
     const packet = this.serializer.createPacketBuffer({ name, params })
     if (name === 'level_chunk') {

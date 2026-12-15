@@ -124,7 +124,7 @@ class Client extends Connection {
     })
 
     if (this.options.offline) {
-      debug('offline mode, not authenticating', this.options)
+      debug('offline mode, not authenticating')
       auth.createOfflineSession(this, this.options)
     } else {
       auth.authenticate(this, this.options)
