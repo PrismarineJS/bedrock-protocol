@@ -35,10 +35,16 @@ const defaultOptions = {
   // server and client: On Deflate, what compression level to use, between 1 and 9
   compressionLevel: 7,
   // server: If true, only compress if a payload is larger than compressionThreshold
-  compressionThreshold: 512
+  compressionThreshold: 512,
+  // Maximum DEFLATE-expanded bytes in one inbound batch, for clients and servers
+  maxDecompressedBatchSize: 32 * 1024 * 1024
 }
 
 function validateOptions (options) {
+  if (!Number.isSafeInteger(options.maxDecompressedBatchSize) || options.maxDecompressedBatchSize < 1) {
+    throw new RangeError('maxDecompressedBatchSize must be a positive safe integer')
+  }
+
   if (!Versions[options.version]) {
     console.warn('Supported versions', Versions)
     throw Error(`Unsupported version ${options.version}`)

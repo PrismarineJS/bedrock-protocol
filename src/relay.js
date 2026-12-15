@@ -211,6 +211,7 @@ class Relay extends Server {
       transport: this.options.destination.transport ?? 'raknet',
       nethernet: this.options.destination.nethernet,
       batchingInterval: this.options.batchingInterval,
+      maxDecompressedBatchSize: this.options.maxDecompressedBatchSize,
       onMsaCode: (code) => {
         if (this.options.onMsaCode) {
           this.options.onMsaCode(code, ds)

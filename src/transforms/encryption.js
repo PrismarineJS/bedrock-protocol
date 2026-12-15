@@ -76,7 +76,7 @@ function createDecryptor (client, iv) {
       if (client.features.compressorInHeader) {
         switch (packet[0]) {
           case 0:
-            buffer = Zlib.inflateRawSync(packet.slice(1), { chunkSize: 512000 })
+            buffer = Zlib.inflateRawSync(packet.slice(1), { chunkSize: 512000, maxOutputLength: client.options.maxDecompressedBatchSize })
             break
           case 255:
             buffer = packet.slice(1)
@@ -85,7 +85,7 @@ function createDecryptor (client, iv) {
             throw Error(`Unsupported compressor: ${packet[0]}`)
         }
       } else {
-        buffer = Zlib.inflateRawSync(packet, { chunkSize: 512000 })
+        buffer = Zlib.inflateRawSync(packet, { chunkSize: 512000, maxOutputLength: client.options.maxDecompressedBatchSize })
       }
     } catch (error) {
       client.onPacketError(error)

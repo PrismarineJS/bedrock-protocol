@@ -24,6 +24,7 @@ Returns a `Client` instance and connects to the server.
 | useRaknetWorkers | *optional* | Use workers with the `jsp-raknet` client backend (default **true**). |
 | raknetBackend | *optional* | Specifies the raknet implementation to use. Possible options are 'raknet-native' (default, original C++ implementation), 'jsp-raknet' (JS port), and 'raknet-node' (Rust port). Please note when using the non-JS implementation you may the need approporate build tools on your system (for example a C++ or Rust compiler). |
 | compressionLevel | *optional* | What zlib compression level to use, default to **7** |
+| maxDecompressedBatchSize | *optional* | Maximum DEFLATE-expanded bytes in an inbound batch, default **32 MiB**. Raise it if your application legitimately uses larger batches. |
 | batchingInterval | *optional* | How frequently, in milliseconds to flush and write the packet queue (default: 20ms) |
 | realms | *optional* | An object which should contain one of the following properties: `realmId`, `realmInvite`, `pickRealm`. When defined will attempt to join a Realm without needing to specify host/port. **The authenticated account must either own the Realm or have been invited to it** |
 | realms.realmId | *optional* | The id of the Realm to join. |
@@ -63,6 +64,7 @@ authenticated unless offline is set to true.
 | advertisementFn | *optional* | optional. Custom function to call that should return a ServerAdvertisement, used for setting the RakNet server PONG data. Overrides `motd`. |
 | conLog | *optional* | Where to log connection information (server join, kick messages to). Default to log only in DEBUG mode. |
 | raknetBackend | *optional* | Specifies the raknet implementation to use. Possible options are 'raknet-native' (default, original C++ implementation), 'jsp-raknet' (JS port), and 'raknet-node' (Rust port). Please note when using the non-JS implementation you may the need approporate build tools on your system (for example a C++ or Rust compiler). |
+| maxDecompressedBatchSize | *optional* | Maximum DEFLATE-expanded bytes in an inbound batch, default **32 MiB**. Raise it if your application legitimately uses larger batches. |
 
 *`useNativeRaknet` is deprecated. Setting to true will use 'raknet-native' for `raknetBackend` and setting it to false will use a JavaScript implemenation (jsp-raknet)*
 

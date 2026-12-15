@@ -4,12 +4,14 @@ const assert = require('assert')
 const { Connection } = require('../src/connection')
 const { Framer } = require('../src/transforms/framer')
 const { Server } = require('../src/server')
+const { defaultOptions } = require('../src/options')
 
 function peer () {
   const connection = new Connection()
   connection.batchHeader = 0xfe
   connection.features = { compressorInHeader: true }
   connection.compressionReady = true
+  connection.options = defaultOptions
   connection.packets = []
   connection.readPacket = packet => connection.packets.push(packet)
   connection.close = reason => { connection.closed = reason }

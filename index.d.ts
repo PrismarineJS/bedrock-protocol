@@ -40,6 +40,8 @@ declare module 'bedrock-protocol' {
     useRaknetWorkers?: boolean
     // Compression level for zlib, default to 7
     compressionLevel?: number
+    // Maximum DEFLATE-expanded bytes in an inbound batch, default to 32 MiB
+    maxDecompressedBatchSize?: number
     // How frequently the packet queue should be flushed in milliseconds, defaults to 20ms
     batchingInterval?: number
   }
