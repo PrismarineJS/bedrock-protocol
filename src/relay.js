@@ -13,7 +13,7 @@ class RelayPlayer extends Player {
     this.startRelaying = false
     this.once('join', () => { // The client has joined our proxy
       this.flushDownQueue() // Send queued packets from the upstream backend
-      this.startRelaying = true
+      if (!this._closed) this.startRelaying = true
     })
     this.downQ = []
     this.upQ = []
@@ -36,6 +36,19 @@ class RelayPlayer extends Player {
     this.respawnPacket = []
   }
 
+  parsePacket (packet, fromUpstream = false) {
+    try {
+      return this.server.deserializer.parsePacketBuffer(packet)
+    } catch (error) {
+      if (fromUpstream && this.options.omitParseErrors) {
+        debug('Dropping invalid upstream packet from', this.connection.address, error)
+      } else {
+        this.onPacketError(error)
+      }
+      return null
+    }
+  }
+
   // Called when we get a packet from backend server (Backend -> PROXY -> Client)
   readUpstream (packet) {
     if (!this.startRelaying) {
@@ -43,19 +56,8 @@ class RelayPlayer extends Player {
       this.downQ.push(packet)
       return
     }
-    let des
-    try {
-      des = this.server.deserializer.parsePacketBuffer(packet)
-    } catch (e) {
-      this.server.deserializer.dumpFailedBuffer(packet, this.connection.address)
-      console.error(this.connection.address, e)
-
-      if (!this.options.omitParseErrors) {
-        this.disconnect('Server packet parse error')
-      }
-
-      return
-    }
+    const des = this.parsePacket(packet, true)
+    if (!des) return
     const name = des.data.name
     const params = des.data.params
     this.upInLog('->', name, params)
@@ -93,7 +95,11 @@ class RelayPlayer extends Player {
   flushDownQueue () {
     this.downOutLog('Flushing downstream queue')
     for (const packet of this.downQ) {
-      const des = this.server.deserializer.parsePacketBuffer(packet)
+      const des = this.parsePacket(packet, true)
+      if (!des) {
+        if (this._closed) return
+        continue
+      }
       this.write(des.data.name, des.data.params)
     }
     this.downQ = []
@@ -103,7 +109,8 @@ class RelayPlayer extends Player {
   flushUpQueue () {
     this.upOutLog('Flushing upstream queue')
     for (const e of this.upQ) { // Send the queue
-      const des = this.server.deserializer.parsePacketBuffer(e)
+      const des = this.parsePacket(e)
+      if (!des) return
       if (des.data.name === 'client_cache_status') {
         // Currently not working, force off the chunk cache
       } else {
@@ -119,7 +126,8 @@ class RelayPlayer extends Player {
     if (this.startRelaying) {
       // Upstream is still connecting/handshaking
       if (!this.upstream) {
-        const des = this.server.deserializer.parsePacketBuffer(packet)
+        const des = this.parsePacket(packet)
+        if (!des) return
         this.downInLog('Got downstream connected packet but upstream is not connected yet, added to q', des)
         this.upQ.push(packet) // Put into a queue
         return
@@ -127,10 +135,12 @@ class RelayPlayer extends Player {
 
       // Send queued packets
       this.flushUpQueue()
+      if (this._closed) return
       this.downInLog('recv', packet)
 
       // TODO: If we fail to parse a packet, proxy it raw and log an error
-      const des = this.server.deserializer.parsePacketBuffer(packet)
+      const des = this.parsePacket(packet)
+      if (!des) return
 
       if (debugging) { // some packet encode/decode testing stuff
         this.server.deserializer.verify(des, this.server.serializer)
@@ -158,8 +168,12 @@ class RelayPlayer extends Player {
   }
 
   close (reason) {
-    this.upstream?.close(reason)
-    super.close(reason)
+    if (this._closed) return
+    try {
+      super.close(reason)
+    } finally {
+      this.upstream?.close(reason)
+    }
   }
 }
 
@@ -226,6 +240,7 @@ class Relay extends Server {
       client.write('client_cache_status', { enabled: this.enableChunkCaching })
       ds.upstream = client
       ds.flushUpQueue()
+      if (ds._closed) return
       this.conLog('Connected to upstream server')
       client.readPacket = (packet) => ds.readUpstream(packet)
 
@@ -267,6 +282,7 @@ class Relay extends Server {
       this.clients[conn.address] = player
       this.emit('connect', player)
       player.once('join', () => {
+        if (player._closed) return
         this.openUpstreamConnection(player, conn.address).catch(error => {
           debug('Could not open upstream connection', error)
           player.disconnect('Could not connect to upstream server')
