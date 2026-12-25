@@ -22,4 +22,16 @@ async function pingHttp (options) {
   }
 }
 
-module.exports = { pingHttp, signallingUrl }
+function toHttpAdvertisement (ad) {
+  return {
+    name: ad.motd,
+    protocol: ad.protocol,
+    version: ad.gameVersion,
+    level: ad.levelName,
+    players: ad.playersOnline,
+    maxPlayers: ad.playersMax,
+    gameType: ad.gamemodeId
+  }
+}
+
+module.exports = { pingHttp, signallingUrl, toHttpAdvertisement }

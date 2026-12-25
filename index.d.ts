@@ -1,4 +1,5 @@
 import EventEmitter from 'events'
+import { KeyObject } from 'crypto'
 import { Realm } from 'prismarine-realms'
 import { Authflow, ServerDeviceCodeResponse } from 'prismarine-auth'
 
@@ -80,7 +81,10 @@ declare module 'bedrock-protocol' {
   }
 
   export interface ServerOptions extends Options {
-    nethernet?: Omit<NethernetOptions, 'signalling' | 'url' | 'serverKey' | 'onServerKey'> & { signalling?: 'lan' | 'services' }
+    nethernet?: Omit<NethernetOptions, 'url' | 'serverKey' | 'onServerKey'> & {
+      // EC P-384 key that HTTP clients remember the server by (default: a new one at every start).
+      privateKey?: KeyObject | string | Buffer
+    }
     // Account configuration for hosting a world through Xbox signalling.
     username?: string
     profilesFolder?: string | false

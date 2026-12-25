@@ -272,7 +272,7 @@ relay.on('connect', player => {
 | --- | --- |
 | `nethernet.networkId` | Remote network ID for a client, or local ID for a server. Use a `bigint` or string to preserve 64-bit IDs. `createClient` discovers an omitted remote ID; `createServer` generates an omitted local ID. |
 | `host` | For a Nethernet client, the address for LAN discovery (default `255.255.255.255`); for a server, the local bind address. |
-| `nethernet.signalling` | `'lan'`, `'http'` (direct dedicated servers, client-only), or `'services'` for authenticated Minecraft services signalling. Automatic discovery selects LAN or HTTP; low-level clients default to LAN. Services mode skips the initial LAN advertisement lookup. Hosting with `'services'` publishes an Xbox world session. |
+| `nethernet.signalling` | `'lan'`, `'http'` (joins by address, over the TCP port), or `'services'` for authenticated Minecraft services signalling. Automatic discovery selects LAN or HTTP; low-level clients default to LAN. Services mode skips the initial LAN advertisement lookup. Hosting with `'services'` publishes an Xbox world session. |
 | `nethernet.url` | Optional HTTP(S) origin for HTTP signalling, e.g. `https://server.example.com:19132`. Defaults to `http://host:port`; redirects are not followed. |
 | `nethernet.serverKey` | Expected operator public-key fingerprint: `sha256:` followed by the lowercase hexadecimal SHA-256 of DER SPKI. A mismatch always fails. |
 | `nethernet.onServerKey` | Optional `(fingerprint, origin) => boolean \| Promise<boolean>` approval callback for an unknown plain-HTTP operator key. Only an explicit `true` approves it; never overrides a configured pin. |
@@ -319,6 +319,24 @@ verification and receives the operator-key fingerprint and signalling origin. Ap
 can use it to prompt for first-use approval and persist the approved key; the library
 never stores or silently accepts unknown keys. Offline Minecraft authentication does
 not bypass these checks. A changed operator key requires renewed trust.
+
+Servers and relays can be joined by address in the same way, which is how Minecraft
+1.26.70, and current 1.26.60 clients, join a server that is entered by hand:
+
+```js
+const server = bedrock.createServer({
+  transport: 'nethernet',
+  port: 19132, // TCP
+  nethernet: { signalling: 'http', privateKey } // EC P-384 KeyObject or PEM
+})
+```
+
+Minecraft asks the player to approve the key once and remembers it, so keep `privateKey`
+between runs; without it a new key is made at every start. This mode replaces LAN discovery
+and does not use UDP port 7551. Signalling is TCP and RakNet is UDP, so a second server or
+relay with `transport: 'raknet'` can take the same port for clients that join over RakNet.
+For a relay, `nethernet` is how players join it and `destination.nethernet` how it joins the
+server. See `examples/relay/nethernet.js`.
 
 Xbox session hosting advertises `ConnectionType: 7` with `NetherNetId`, matching the
 retail 1.26.51 capture. Receiving clients select the ID by field presence.

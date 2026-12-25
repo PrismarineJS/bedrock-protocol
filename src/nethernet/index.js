@@ -1,4 +1,4 @@
-const { signallingUrl } = require('./http')
+const { signallingUrl, toHttpAdvertisement } = require('./http')
 const waitForPong = require('../client/ping')
 const { Client, Server } = require('nethernet')
 const { NethernetServerAdvertisement } = require('./advertisement')
@@ -76,11 +76,13 @@ class NethernetServer {
     this.onEncapsulated = () => { }
     this.onError = () => { }
     this.onClose = () => { }
+    const { signalling, host, port, privateKey } = options
     this.updateAdvertisement = () => {
-      this.nethernet.setAdvertisement(server.getAdvertisement().toBuffer())
+      const ad = server.getAdvertisement()
+      this.nethernet.setAdvertisement(signalling === 'http' ? toHttpAdvertisement(ad) : ad.toBuffer())
     }
 
-    this.nethernet = new Server({ ...options })
+    this.nethernet = new Server({ ...options, http: signalling === 'http' ? { host, port, privateKey } : undefined })
     this.nethernet.on('error', error => this.onError(error))
 
     this.nethernet.on('openConnection', (client) => {
@@ -100,6 +102,7 @@ class NethernetServer {
   }
 
   async listen () {
+    if (this.nethernet.options.http) this.updateAdvertisement()
     await this.nethernet.listen()
   }
 

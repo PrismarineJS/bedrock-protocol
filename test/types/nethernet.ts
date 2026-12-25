@@ -41,5 +41,6 @@ ping({ nethernet: { signalling: 'http' }, host: 'localhost', port: 19132 }).then
   const protocol: number | undefined = ad.protocol
   console.log(protocol, ad.raw)
 })
-// @ts-expect-error HTTP signalling is not a server implementation.
-createServer({ nethernet: { signalling: 'http' } })
+createServer({ transport: 'nethernet', nethernet: { signalling: 'http', privateKey: 'PEM key' } })
+// @ts-expect-error A server has no server key to check.
+createServer({ nethernet: { signalling: 'http', serverKey: 'sha256:expected' } })
