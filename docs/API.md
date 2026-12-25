@@ -391,8 +391,8 @@ To select a friend's Xbox world, provide `world: { pickSession }`. The callback 
 available sessions and returns one, synchronously or asynchronously. This selects Nethernet
 and authenticated signalling automatically. See `examples/client/nethernet.js`.
 
-Relay destinations accept the same `nethernet` object as `createClient`, alongside `transport`, `host`, `realms` and `world`. An omitted transport retains
-RakNet behavior. For a Nethernet server published to friends, see `examples/server/nethernet.js`;
+Relay destinations accept the same `nethernet` object as `createClient`, alongside `transport`,
+`host`, `realms` and `world`. An omitted transport retains RakNet behavior. For a Nethernet server published to friends, see `examples/server/nethernet.js`;
 account configuration includes `username`, `profilesFolder`, `authflow`, and `onMsaCode`.
 
 Connection and signalling failures emit `error` on the owning client/server and close its

@@ -62,7 +62,7 @@ async function serverAuthenticate (server, options) {
   await session.setActivity()
 }
 
-// The host answers a new member of its session with a nonce, and refuses a login without it
+// 1.26.70 hosts refuse a login without the nonce they assign
 async function getNonce (session, xuid, signal) {
   const read = () => session.current.properties.custom.nonces[xuid]
   signal = AbortSignal.any([signal, AbortSignal.timeout(NONCE_TIMEOUT_MS)])
@@ -124,7 +124,6 @@ async function worldAuthenticate (client, options) {
     options.skinData = { ...options.skinData, Nonce: nonce }
   }
   if (connection.PmsgId) {
-    // 1.26.70 hosts are only found through the messaging service, by this ID
     options.nethernet.networkId = connection.PmsgId
     options.nethernet._signallingProtocol = 'jsonrpc'
   } else {

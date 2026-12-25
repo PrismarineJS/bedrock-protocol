@@ -214,7 +214,6 @@ class Relay extends Server {
       await auth.realmAuthenticate(options)
     }
 
-    // The transport of a world is only known once its session has been found
     const client = new Client({ ...options, delayedInit: Boolean(options.world) })
     // Set the login payload unless `noLoginForward` option
     if (!client.noLoginForward) client.options.skinData = ds.skinData

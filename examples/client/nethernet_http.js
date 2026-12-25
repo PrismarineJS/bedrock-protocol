@@ -7,7 +7,6 @@ const client = createClient({
   transport: 'nethernet',
   nethernet: {
     signalling: 'http',
-    // Called with the key of a server that is not known yet. Use `serverKey` to accept only one key.
     onServerKey: (fingerprint, url) => {
       console.log(`Trusting ${url}, key ${fingerprint}`)
       return true

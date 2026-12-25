@@ -6,7 +6,7 @@ const relay = new Relay({
   host: '0.0.0.0',
   port: 19130,
   transport: 'nethernet',
-  nethernet: { signalling: 'http' }, // add a privateKey to keep the same one between runs, see relay/nethernet.js
+  nethernet: { signalling: 'http' },
   /* Where to send upstream packets to */
   destination: {
     world: {

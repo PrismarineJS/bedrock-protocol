@@ -368,7 +368,7 @@ describe('nethernet lifecycle and RakNet compatibility', () => {
     const session = Object.assign(new EventEmitter(), {
       current: { properties: { custom } },
       setActivity: async () => {
-        setImmediate(() => session.emit('changed')) // someone else's change
+        setImmediate(() => session.emit('changed'))
         setTimeout(() => { custom.nonces['12345'] = 'abcd'; session.emit('changed') }, 20)
       },
       close: async () => {}
