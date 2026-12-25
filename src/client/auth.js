@@ -1,4 +1,5 @@
 const path = require('path')
+const { once } = require('events')
 const dns = require('dns')
 const { Authflow: PrismarineAuth, Titles } = require('prismarine-auth')
 const minecraftFolderPath = require('minecraft-folder-path')
@@ -16,6 +17,8 @@ const deviceOSByAuthTitle = {
   [Titles.MinecraftPlaystation]: 11,
   [Titles.MinecraftNintendoSwitch]: 12
 }
+
+const NONCE_TIMEOUT_MS = 15_000
 
 function validateOptions (options) {
   if (!options.profilesFolder) {
@@ -59,6 +62,14 @@ async function serverAuthenticate (server, options) {
   await session.setActivity()
 }
 
+// The host answers a new member of its session with a nonce, and refuses a login without it
+async function getNonce (session, xuid, signal) {
+  const read = () => session.current.properties.custom.nonces[xuid]
+  signal = AbortSignal.any([signal, AbortSignal.timeout(NONCE_TIMEOUT_MS)])
+  while (!read()) await once(session, 'changed', { signal })
+  return read()
+}
+
 async function worldAuthenticate (client, options) {
   validateOptions(options)
 
@@ -100,12 +111,25 @@ async function worldAuthenticate (client, options) {
 
   // Select the connection that advertises a NetherNet id. The ConnectionType value for NetherNet is not stable across
   // client versions (a live 1.26.51 host advertises 7, this code assumed 3), so match on the NetherNetId itself.
-  const networkId = session.current.properties?.custom?.SupportedConnections?.find(e => e.NetherNetId)?.NetherNetId
+  const connection = session.current.properties?.custom?.SupportedConnections?.find(e => e.NetherNetId)
 
-  if (!networkId) throw Error('Couldn\'t find a Nethernet ID to connect to.')
+  if (!connection) throw Error('Couldn\'t find a Nethernet ID to connect to.')
 
   await session.setActivity()
-  options.nethernet.networkId = BigInt(networkId)
+  if (session.current.properties.custom.nonces) {
+    const nonce = await getNonce(session, profile.xuid, controller.signal).catch(error => {
+      if (!client._closed) throw new Error('The host did not accept the player into its session', { cause: error })
+    })
+    if (client._closed) return
+    options.skinData = { ...options.skinData, Nonce: nonce }
+  }
+  if (connection.PmsgId) {
+    // 1.26.70 hosts are only found through the messaging service, by this ID
+    options.nethernet.networkId = connection.PmsgId
+    options.nethernet._signallingProtocol = 'jsonrpc'
+  } else {
+    options.nethernet.networkId = BigInt(connection.NetherNetId)
+  }
 }
 
 async function realmAuthenticate (options) {

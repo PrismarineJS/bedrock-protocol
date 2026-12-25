@@ -362,6 +362,28 @@ describe('nethernet lifecycle and RakNet compatibility', () => {
     assert.strictEqual(closed, true)
   })
 
+  it('reaches a 1.26.70 world through the messaging service, with the nonce its host assigns', async () => {
+    const client = new Client({ transport: 'nethernet', delayedInit: true })
+    const custom = { nonces: {}, SupportedConnections: [{ ConnectionType: 7, NetherNetId: '123', PmsgId: 'host-player-id' }] }
+    const session = Object.assign(new EventEmitter(), {
+      current: { properties: { custom } },
+      setActivity: async () => {
+        setImmediate(() => session.emit('changed')) // someone else's change
+        setTimeout(() => { custom.nonces['12345'] = 'abcd'; session.emit('changed') }, 20)
+      },
+      close: async () => {}
+    })
+    stub(XboxClient.prototype, 'getProfile', async () => ({ xuid: '12345' }))
+    stub(XboxClient.prototype, 'getActivityHandles', async () => [{ sessionRef: { name: 'world' } }])
+    stub(XboxClient.prototype, 'joinSession', async () => session)
+    const options = { authflow: {}, world: { pickSession: sessions => sessions[0] }, skinData: { DeviceModel: 'kept', Nonce: 'of another host' } }
+    await auth.worldAuthenticate(client, options)
+    assert.strictEqual(options.nethernet.networkId, 'host-player-id')
+    assert.strictEqual(options.nethernet._signallingProtocol, 'jsonrpc')
+    assert.deepStrictEqual(options.skinData, { DeviceModel: 'kept', Nonce: 'abcd' })
+    client.close()
+  })
+
   it('binds before publishing a server session, passes the version, and cleans up failed signalling', async () => {
     const calls = []
     stub(Server.prototype, 'listen', async function () {
