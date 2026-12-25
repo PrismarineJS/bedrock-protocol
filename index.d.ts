@@ -218,6 +218,7 @@ declare module 'bedrock-protocol' {
   }
 
   type RelayOptions = Options & {
+    nethernet?: ServerOptions['nethernet']
     // Toggle packet logging.
     logging?: boolean
     // Skip authentication for connecting clients?

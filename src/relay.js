@@ -245,9 +245,9 @@ class Relay extends Server {
 
     this.upstreams.set(clientAddr.hash, client)
     if (options.world) {
-      await auth.worldAuthenticate(client, client.options)
+      ds.once('close', () => client.close())
+      await auth.worldAuthenticate(client, client.options).then(() => client.init()).catch(error => client.onConnectionError(error))
       if (client._closed) return
-      client.init()
     }
     client.connect()
   }

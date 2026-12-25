@@ -42,5 +42,6 @@ ping({ nethernet: { signalling: 'http' }, host: 'localhost', port: 19132 }).then
   console.log(protocol, ad.raw)
 })
 createServer({ transport: 'nethernet', nethernet: { signalling: 'http', privateKey: 'PEM key' } })
+new Relay({ transport: 'nethernet', nethernet: { signalling: 'http', privateKey: 'PEM key' }, destination: { world: { pickSession: sessions => sessions[0] } } })
 // @ts-expect-error A server has no server key to check.
 createServer({ nethernet: { signalling: 'http', serverKey: 'sha256:expected' } })

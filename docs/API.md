@@ -276,6 +276,7 @@ relay.on('connect', player => {
 | `nethernet.url` | Optional HTTP(S) origin for HTTP signalling, e.g. `https://server.example.com:19132`. Defaults to `http://host:port`; redirects are not followed. |
 | `nethernet.serverKey` | Expected operator public-key fingerprint: `sha256:` followed by the lowercase hexadecimal SHA-256 of DER SPKI. A mismatch always fails. |
 | `nethernet.onServerKey` | Optional `(fingerprint, origin) => boolean \| Promise<boolean>` approval callback for an unknown plain-HTTP operator key. Only an explicit `true` approves it; never overrides a configured pin. |
+| `nethernet.privateKey` | Server or relay with `'http'` only: the EC P-384 key (KeyObject or PEM) that players approve. Defaults to a new one at every start. |
 | `nethernet.webrtcBackend` | `'werift'` (default, pure JavaScript), `'wrtc'` (requires a separately installed `@roamhq/wrtc`), or `'auto'` (native when loadable, otherwise Werift). |
 | `nethernet.signallingConnectTimeout` | Services credentials deadline (including authentication), or HTTP exchange deadline (including ICE gathering and key approval), in milliseconds. Defaults to 15000; also applies to services reconnects. |
 | `authflow` | Optional existing `prismarine-auth` `Authflow`, shared by Minecraft authentication, Realms, and signalling. |
@@ -336,7 +337,16 @@ between runs; without it a new key is made at every start. This mode replaces LA
 and does not use UDP port 7551. Signalling is TCP and RakNet is UDP, so a second server or
 relay with `transport: 'raknet'` can take the same port for clients that join over RakNet.
 For a relay, `nethernet` is how players join it and `destination.nethernet` how it joins the
-server. See `examples/relay/nethernet.js`.
+server. See `examples/relay/nethernet.js`. To relay to a friend's world, or to a Realm with `realms`:
+
+```js
+const relay = new Relay({
+  port: 19132,
+  transport: 'nethernet',
+  nethernet: { signalling: 'http', privateKey },
+  destination: { world: { pickSession: sessions => sessions[0] } }
+})
+```
 
 Xbox session hosting advertises `ConnectionType: 7` with `NetherNetId`, matching the
 retail 1.26.51 capture. Receiving clients select the ID by field presence.
@@ -381,8 +391,7 @@ To select a friend's Xbox world, provide `world: { pickSession }`. The callback 
 available sessions and returns one, synchronously or asynchronously. This selects Nethernet
 and authenticated signalling automatically. See `examples/client/nethernet.js`.
 
-Relay destinations accept the same `nethernet: { networkId, signalling, signallingConnectTimeout, webrtcBackend }`
-object, alongside `transport`, `host`, `realms` and `world`. An omitted transport retains
+Relay destinations accept the same `nethernet` object as `createClient`, alongside `transport`, `host`, `realms` and `world`. An omitted transport retains
 RakNet behavior. For a Nethernet server published to friends, see `examples/server/nethernet.js`;
 account configuration includes `username`, `profilesFolder`, `authflow`, and `onMsaCode`.
 

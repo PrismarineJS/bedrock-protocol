@@ -67,7 +67,6 @@ describe('Nethernet HTTP server', function () {
     const { worldAuthenticate } = auth
     const upstream = once(relay, 'join')
     try {
-      // Stands in for the Xbox session lookup, which finds where the world is
       auth.worldAuthenticate = async (client, options) => {
         assert.strictEqual(options.world, world)
         Object.assign(options, { transport: 'nethernet', host: '127.0.0.1', port, nethernet: http })
@@ -78,4 +77,31 @@ describe('Nethernet HTTP server', function () {
       auth.worldAuthenticate = worldAuthenticate
     }
   })
+
+  for (const [name, end] of [
+    ['cannot be joined', () => { throw new Error('No such world') }],
+    ['is found after the player has left', player => player.close()]
+  ]) {
+    it(`leaves the session of a world that ${name}`, async () => {
+      const port = await getPort()
+      const relay = opened(new Relay({ ...local, port, destination: { world: {}, offline: true } }))
+      await relay.listen()
+      const connected = once(relay, 'connect')
+      const { worldAuthenticate } = auth
+      try {
+        const left = new Promise(resolve => {
+          auth.worldAuthenticate = async client => {
+            client.nethernet = { session: { close: resolve } }
+            end((await connected)[0])
+          }
+        })
+        const player = opened(createClient({ ...local, port, username: 'HttpTest', conLog: null, skipPing: true, transport: 'raknet' }))
+        player.on('error', () => {})
+        await left
+        assert.strictEqual(relay.upstreams.size, 0)
+      } finally {
+        auth.worldAuthenticate = worldAuthenticate
+      }
+    })
+  }
 })
