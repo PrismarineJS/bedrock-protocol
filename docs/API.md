@@ -382,7 +382,7 @@ available sessions and returns one, synchronously or asynchronously. This select
 and authenticated signalling automatically. See `examples/client/nethernet.js`.
 
 Relay destinations accept the same `nethernet: { networkId, signalling, signallingConnectTimeout, webrtcBackend }`
-object, alongside `transport`, `host`, and the existing `realms` options. An omitted transport retains
+object, alongside `transport`, `host`, `realms` and `world`. An omitted transport retains
 RakNet behavior. For a Nethernet server published to friends, see `examples/server/nethernet.js`;
 account configuration includes `username`, `profilesFolder`, `authflow`, and `onMsaCode`.
 

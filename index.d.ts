@@ -227,6 +227,8 @@ declare module 'bedrock-protocol' {
     // Where to proxy requests to.
     destination: {
       realms?: RealmsOptions
+      // Join a friend's world
+      world?: WorldOptions
       host?: string
       port?: number
       transport?: 'raknet' | 'nethernet'

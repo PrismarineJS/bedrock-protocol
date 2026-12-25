@@ -5,6 +5,7 @@ const { generateKeyPairSync } = require('crypto')
 const { Server } = require('../src/server')
 const { Relay } = require('../src/relay')
 const { createClient, ping } = require('../src/createClient')
+const auth = require('../src/client/auth')
 const { getPort } = require('./util')
 const { CURRENT_VERSION } = require('../src/options')
 
@@ -55,5 +56,26 @@ describe('Nethernet HTTP server', function () {
     const upstream = once(relay, 'join')
     await join({ port: relayPort })
     await upstream
+  })
+
+  it('relays to a world', async () => {
+    const [port, relayPort] = [await getPort(), await getPort()]
+    const world = { pickSession: () => {} }
+    await opened(new Server({ ...local, port, transport: 'nethernet', nethernet: { signalling: 'http' } })).listen()
+    const relay = opened(new Relay({ ...local, port: relayPort, destination: { world, offline: true } }))
+    await relay.listen()
+    const { worldAuthenticate } = auth
+    const upstream = once(relay, 'join')
+    try {
+      // Stands in for the Xbox session lookup, which finds where the world is
+      auth.worldAuthenticate = async (client, options) => {
+        assert.strictEqual(options.world, world)
+        Object.assign(options, { transport: 'nethernet', host: '127.0.0.1', port, nethernet: http })
+      }
+      await join({ port: relayPort, transport: 'raknet', nethernet: undefined })
+      await upstream
+    } finally {
+      auth.worldAuthenticate = worldAuthenticate
+    }
   })
 })

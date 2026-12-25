@@ -1,7 +1,7 @@
 const { Client } = require('./client')
 const { Server } = require('./server')
 const { Player } = require('./serverPlayer')
-const { realmAuthenticate } = require('./client/auth')
+const auth = require('./client/auth')
 const debug = globalThis.isElectron ? console.debug : require('debug')('minecraft-protocol')
 
 const debugging = false // Do re-encoding tests
@@ -192,6 +192,7 @@ class Relay extends Server {
       username: this.options.offline ? ds.profile.name : ds.profile.xuid,
       version: this.options.version,
       realms: this.options.destination.realms,
+      world: this.options.destination.world,
       host: this.options.destination.host,
       port: this.options.destination.port,
       transport: this.options.destination.transport ?? 'raknet',
@@ -210,10 +211,11 @@ class Relay extends Server {
     }
 
     if (this.options.destination.realms) {
-      await realmAuthenticate(options)
+      await auth.realmAuthenticate(options)
     }
 
-    const client = new Client(options)
+    // The transport of a world is only known once its session has been found
+    const client = new Client({ ...options, delayedInit: Boolean(options.world) })
     // Set the login payload unless `noLoginForward` option
     if (!client.noLoginForward) client.options.skinData = ds.skinData
     this.conLog('Connecting to', options.host, options.port)
@@ -242,6 +244,11 @@ class Relay extends Server {
     })
 
     this.upstreams.set(clientAddr.hash, client)
+    if (options.world) {
+      await auth.worldAuthenticate(client, client.options)
+      if (client._closed) return
+      client.init()
+    }
     client.connect()
   }
 
