@@ -349,7 +349,9 @@ const relay = new Relay({
 ```
 
 Xbox session hosting advertises `ConnectionType: 7` with `NetherNetId`, matching the
-retail 1.26.51 capture. Receiving clients select the ID by field presence.
+retail 1.26.51 capture. Receiving clients select the ID by field presence. From 1.26.70 it also
+advertises a `PmsgId` and gives every player who joins the session a nonce. An account has one such
+signalling connection at a time: joining a world with the account that hosts one closes the hosted one.
 
 LAN example:
 

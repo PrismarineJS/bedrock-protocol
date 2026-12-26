@@ -1,5 +1,6 @@
 const path = require('path')
 const { once } = require('events')
+const { randomBytes } = require('crypto')
 const dns = require('dns')
 const { Authflow: PrismarineAuth, Titles } = require('prismarine-auth')
 const minecraftFolderPath = require('minecraft-folder-path')
@@ -42,6 +43,12 @@ async function serverAuthenticate (server, options) {
 
   options.authflow ??= new PrismarineAuth(options.username, options.profilesFolder, options, options.onMsaCode)
 
+  if (server.versionGreaterThanOrEqualTo('1.26.70')) {
+    const { mcToken } = await options.authflow.getMinecraftBedrockServicesToken({ version: options.version })
+    server.nethernet.pmsgId = JSON.parse(Buffer.from(mcToken.split('.')[1], 'base64url')).pmid
+    if (server._closed) return
+  }
+
   const xbox = new XboxClient(options.authflow, title)
   const controller = new AbortController()
   server.nethernet.sessionAbort = controller
@@ -52,14 +59,33 @@ async function serverAuthenticate (server, options) {
       name: server.advertisement.levelName,
       version: options.version,
       protocol: options.protocolVersion,
-      memberCount: server.advertisement.playerCount,
-      maxMemberCount: server.advertisement.playersMax
+      memberCount: server.advertisement.playerCount + 1, // with the host, friends do not see an empty world
+      maxMemberCount: server.advertisement.playersMax,
+      pmsgId: server.nethernet.pmsgId
     })
   })
   if (server._closed) { await session.close(); return }
   server.nethernet.session = session
   session.on('error', error => server.onConnectionError(error))
+  if (server.nethernet.pmsgId) assignNonces(session)
   await session.setActivity()
+}
+
+// 1.26.70 players wait for the nonce that the host assigns to them
+function assignNonces (session) {
+  const nonces = {}
+  let updates = Promise.resolve()
+  const update = () => {
+    updates = updates.then(() => session.updateProperties({ custom: { nonces } })).catch(error => debug('Failed to update nonces', error))
+  }
+  session.on('memberJoin', member => {
+    nonces[member.constants.system.xuid] = randomBytes(8).toString('hex')
+    update()
+  })
+  session.on('memberLeave', member => {
+    delete nonces[member.constants.system.xuid]
+    update()
+  })
 }
 
 // 1.26.70 hosts refuse a login without the nonce they assign

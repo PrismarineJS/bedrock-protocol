@@ -11,12 +11,18 @@ const { NethernetSignal } = require('../src/nethernet/signalling')
 const { XboxClient } = require('prismarine-xbox-services')
 const { EventEmitter } = require('events')
 const dns = require('dns')
+const { createPublicKey } = require('crypto')
+const JWT = require('jsonwebtoken')
 const { CURRENT_VERSION, Versions } = require('../src/options')
 
 function deferred () {
   let resolvePromise
   const promise = new Promise(resolve => { resolvePromise = resolve })
   return { promise, resolve: resolvePromise }
+}
+
+const hostAuthflow = {
+  getMinecraftBedrockServicesToken: async () => ({ mcToken: `MCToken header.${Buffer.from('{"pmid":"player-messaging-id"}').toString('base64url')}.signature` })
 }
 
 // The real lifecycle and option handling run against stubbed transport/auth edges.
@@ -384,6 +390,51 @@ describe('nethernet lifecycle and RakNet compatibility', () => {
     client.close()
   })
 
+  it('publishes a 1.26.70 world with its messaging id, and a nonce for every player who joins the session', async () => {
+    const session = Object.assign(new EventEmitter(), { setActivity: async () => {}, close: async () => {} })
+    const updates = []
+    let running = 0
+    session.updateProperties = async properties => {
+      assert.strictEqual(++running, 1, 'an older update must not overwrite a newer one')
+      updates.push(structuredClone(properties.custom.nonces))
+      await new Promise(resolve => setImmediate(resolve))
+      running--
+    }
+    let published
+    let protocol
+    let identity
+    const nethernet = { handleOffer (signal, respond, credentials, value) { identity = value } }
+    stub(Server.prototype, 'listen', async function () { this.transport = { nethernet, close () {} } })
+    stub(XboxClient.prototype, 'createSession', async ({ properties }) => {
+      published = properties({ profile: { xuid: '1' } }).custom
+      return session
+    })
+    const signalling = deferred()
+    stub(NethernetSignal.prototype, 'connect', async function () { protocol = this._protocol; signalling.resolve() })
+    const server = require('../src/createServer').createServer({ version: '1.26.70', transport: 'nethernet', nethernet: { signalling: 'services' }, authflow: hostAuthflow })
+    await signalling.promise
+    assert.strictEqual(protocol, 'jsonrpc')
+    assert.strictEqual(published.MemberCount, 1)
+    assert.deepStrictEqual(published.nonces, {})
+    assert.strictEqual(published.SupportedConnections[0].PmsgId, 'player-messaging-id')
+
+    server.nethernet.signalling.emit('signal', { type: 'CONNECTREQUEST' })
+    const { cpk } = JWT.decode(identity.token)
+    JWT.verify(identity.token, createPublicKey(identity.privateKey))
+    assert.strictEqual(cpk, createPublicKey(identity.privateKey).export({ format: 'der', type: 'spki' }).toString('base64'))
+
+    const member = xuid => ({ constants: { system: { xuid } } })
+    session.emit('memberJoin', member('2'))
+    session.emit('memberJoin', member('3'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    session.emit('memberLeave', member('2'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.deepStrictEqual(updates.map(Object.keys), [['2', '3'], ['2', '3'], ['3']])
+    assert.match(updates[1]['3'], /^[0-9a-f]{16}$/)
+    assert.strictEqual(updates[2]['3'], updates[1]['3'])
+    await server.close()
+  })
+
   it('binds before publishing a server session, passes the version, and cleans up failed signalling', async () => {
     const calls = []
     stub(Server.prototype, 'listen', async function () {
@@ -399,7 +450,7 @@ describe('nethernet lifecycle and RakNet compatibility', () => {
       calls.push('signal')
       throw new Error('signalling unavailable')
     })
-    const server = require('../src/createServer').createServer({ transport: 'nethernet', nethernet: { signalling: 'services' }, authflow: {} })
+    const server = require('../src/createServer').createServer({ transport: 'nethernet', nethernet: { signalling: 'services' }, authflow: hostAuthflow })
     const error = await new Promise(resolve => server.once('error', resolve))
     assert.match(error.message, /signalling unavailable/)
     await server.close()
@@ -425,7 +476,7 @@ describe('nethernet lifecycle and RakNet compatibility', () => {
       })
     })
     stub(NethernetSignal.prototype, 'connect', async () => { signals++ })
-    const server = require('../src/createServer').createServer({ transport: 'nethernet', nethernet: { signalling: 'services' }, authflow: {} })
+    const server = require('../src/createServer').createServer({ transport: 'nethernet', nethernet: { signalling: 'services' }, authflow: hostAuthflow })
     await started.promise
     await server.close()
     publication.resolve()
