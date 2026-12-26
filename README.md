@@ -94,6 +94,23 @@ server.on('connect', client => {
 })
 ```
 
+### Minecraft 1.26.60 and newer
+
+Minecraft 1.26.70 has no RakNet any more, and current 1.26.60 clients do not use it to join an address. Servers
+and relays still default to RakNet, so for these clients turn on Nethernet with HTTP signalling:
+
+```js
+const server = bedrock.createServer({
+  host: '0.0.0.0',
+  port: 19132,
+  transport: 'nethernet',
+  nethernet: { signalling: 'http' }
+})
+```
+
+See [Nethernet transport](docs/API.md#nethernet-transport) for clients, relays, LAN, Realms and friends' worlds,
+and the `nethernet` files in [examples](examples).
+
 ### Ping example
 
 ```js

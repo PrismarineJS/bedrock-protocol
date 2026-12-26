@@ -1,3 +1,4 @@
+const { signallingUrl, toHttpAdvertisement } = require('./http')
 const waitForPong = require('../client/ping')
 const { Client, Server } = require('nethernet')
 const { NethernetServerAdvertisement } = require('./advertisement')
@@ -15,7 +16,13 @@ class NethernetClient {
     this.nethernet = new Client(
       options.networkId ?? 0n,
       options.host || '255.255.255.255',
-      { webrtcBackend: options.webrtcBackend }
+      {
+        webrtcBackend: options.webrtcBackend,
+        ...(options.signalling === 'http' && {
+          http: { url: signallingUrl({ ...options, nethernet: options }), serverKey: options.serverKey, onServerKey: options.onServerKey },
+          responseTimeoutMs: options.signallingConnectTimeout
+        })
+      }
     )
 
     this.nethernet.on('connected', (client) => {
@@ -69,11 +76,13 @@ class NethernetServer {
     this.onEncapsulated = () => { }
     this.onError = () => { }
     this.onClose = () => { }
+    const { signalling, host, port, privateKey } = options
     this.updateAdvertisement = () => {
-      this.nethernet.setAdvertisement(server.getAdvertisement().toBuffer())
+      const ad = server.getAdvertisement()
+      this.nethernet.setAdvertisement(signalling === 'http' ? toHttpAdvertisement(ad) : ad.toBuffer())
     }
 
-    this.nethernet = new Server({ ...options })
+    this.nethernet = new Server({ ...options, http: signalling === 'http' ? { host, port, privateKey } : undefined })
     this.nethernet.on('error', error => this.onError(error))
 
     this.nethernet.on('openConnection', (client) => {
@@ -93,6 +102,7 @@ class NethernetServer {
   }
 
   async listen () {
+    if (this.nethernet.options.http) this.updateAdvertisement()
     await this.nethernet.listen()
   }
 

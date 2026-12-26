@@ -74,9 +74,11 @@ function createWorldProperties (profile, networkId, world, joinability = Joinabi
           ConnectionType: NETHERNET_CONNECTION_TYPE,
           HostIpAddress: '',
           HostPort: 0,
-          NetherNetId: networkId
+          NetherNetId: networkId,
+          ...(world.pmsgId && { PmsgId: world.pmsgId })
         }
-      ]
+      ],
+      ...(world.pmsgId && { nonces: {} })
     }
   }
 }

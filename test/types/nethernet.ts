@@ -35,3 +35,13 @@ ping({ transport: 'nethernet', host: '127.0.0.1' }).then(ad => {
   const raw: string | undefined = ad.raw
   console.log(networkId, raw)
 })
+
+createClient({ nethernet: { signalling: 'http', url: 'https://example.com', onServerKey: async key => key === 'sha256:expected' } })
+ping({ nethernet: { signalling: 'http' }, host: 'localhost', port: 19132 }).then(ad => {
+  const protocol: number | undefined = ad.protocol
+  console.log(protocol, ad.raw)
+})
+createServer({ transport: 'nethernet', nethernet: { signalling: 'http', privateKey: 'PEM key' } })
+new Relay({ transport: 'nethernet', nethernet: { signalling: 'http', privateKey: 'PEM key' }, destination: { world: { pickSession: sessions => sessions[0] } } })
+// @ts-expect-error A server has no server key to check.
+createServer({ nethernet: { signalling: 'http', serverKey: 'sha256:expected' } })

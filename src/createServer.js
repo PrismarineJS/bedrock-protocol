@@ -1,8 +1,18 @@
 const { Server } = require('./server')
 const assert = require('assert')
+const { generateKeyPairSync } = require('crypto')
+const JWT = require('jsonwebtoken')
 
 const { getRandomUint64 } = require('./datatypes/util')
 const { serverAuthenticate } = require('./client/auth')
+
+// 1.26.70 hosts sign their answer
+function createIdentity () {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'secp384r1' })
+  const cpk = publicKey.export({ format: 'der', type: 'spki' }).toString('base64')
+  const token = JWT.sign({ cpk }, privateKey, { algorithm: 'ES384', expiresIn: 60, header: { x5u: cpk } })
+  return { privateKey, token, domain: 'self' }
+}
 
 /** @param {{ port?: number, version?: string, nethernet?: { networkId?: string | bigint, signalling?: string }, transport?: string }} options */
 function createServer (options) {
@@ -21,7 +31,8 @@ function createServer (options) {
     if (server._closed) return
 
     const signalling = new NethernetSignal(server.options.nethernet.networkId, server.options.authflow, server.options.version, {
-      timeout: server.options.nethernet.signallingConnectTimeout
+      timeout: server.options.nethernet.signallingConnectTimeout,
+      protocol: server.nethernet.pmsgId && 'jsonrpc'
     })
     server.nethernet.signalling = signalling
     signalling.on('error', error => server.onConnectionError(error))
@@ -32,7 +43,7 @@ function createServer (options) {
         let result
         switch (signal.type) {
           case SignalType.ConnectRequest:
-            result = transport.handleOffer(signal, signalling.write.bind(signalling), signalling.credentials)
+            result = transport.handleOffer(signal, signalling.write.bind(signalling), signalling.credentials, server.nethernet.pmsgId && createIdentity())
             break
           case SignalType.CandidateAdd:
             result = transport.handleCandidate(signal)

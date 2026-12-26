@@ -1,4 +1,6 @@
 const path = require('path')
+const { once } = require('events')
+const { randomBytes } = require('crypto')
 const dns = require('dns')
 const { Authflow: PrismarineAuth, Titles } = require('prismarine-auth')
 const minecraftFolderPath = require('minecraft-folder-path')
@@ -16,6 +18,8 @@ const deviceOSByAuthTitle = {
   [Titles.MinecraftPlaystation]: 11,
   [Titles.MinecraftNintendoSwitch]: 12
 }
+
+const NONCE_TIMEOUT_MS = 15_000
 
 function validateOptions (options) {
   if (!options.profilesFolder) {
@@ -39,6 +43,12 @@ async function serverAuthenticate (server, options) {
 
   options.authflow ??= new PrismarineAuth(options.username, options.profilesFolder, options, options.onMsaCode)
 
+  if (server.versionGreaterThanOrEqualTo('1.26.70')) {
+    const { mcToken } = await options.authflow.getMinecraftBedrockServicesToken({ version: options.version })
+    server.nethernet.pmsgId = JSON.parse(Buffer.from(mcToken.split('.')[1], 'base64url')).pmid
+    if (server._closed) return
+  }
+
   const xbox = new XboxClient(options.authflow, title)
   const controller = new AbortController()
   server.nethernet.sessionAbort = controller
@@ -49,14 +59,41 @@ async function serverAuthenticate (server, options) {
       name: server.advertisement.levelName,
       version: options.version,
       protocol: options.protocolVersion,
-      memberCount: server.advertisement.playerCount,
-      maxMemberCount: server.advertisement.playersMax
+      memberCount: server.advertisement.playerCount + 1, // with the host, friends do not see an empty world
+      maxMemberCount: server.advertisement.playersMax,
+      pmsgId: server.nethernet.pmsgId
     })
   })
   if (server._closed) { await session.close(); return }
   server.nethernet.session = session
   session.on('error', error => server.onConnectionError(error))
+  if (server.nethernet.pmsgId) assignNonces(session)
   await session.setActivity()
+}
+
+// 1.26.70 players wait for the nonce that the host assigns to them
+function assignNonces (session) {
+  const nonces = {}
+  let updates = Promise.resolve()
+  const update = () => {
+    updates = updates.then(() => session.updateProperties({ custom: { nonces } })).catch(error => debug('Failed to update nonces', error))
+  }
+  session.on('memberJoin', member => {
+    nonces[member.constants.system.xuid] = randomBytes(8).toString('hex')
+    update()
+  })
+  session.on('memberLeave', member => {
+    delete nonces[member.constants.system.xuid]
+    update()
+  })
+}
+
+// 1.26.70 hosts refuse a login without the nonce they assign
+async function getNonce (session, xuid, signal) {
+  const read = () => session.current.properties.custom.nonces[xuid]
+  signal = AbortSignal.any([signal, AbortSignal.timeout(NONCE_TIMEOUT_MS)])
+  while (!read()) await once(session, 'changed', { signal })
+  return read()
 }
 
 async function worldAuthenticate (client, options) {
@@ -100,12 +137,24 @@ async function worldAuthenticate (client, options) {
 
   // Select the connection that advertises a NetherNet id. The ConnectionType value for NetherNet is not stable across
   // client versions (a live 1.26.51 host advertises 7, this code assumed 3), so match on the NetherNetId itself.
-  const networkId = session.current.properties?.custom?.SupportedConnections?.find(e => e.NetherNetId)?.NetherNetId
+  const connection = session.current.properties?.custom?.SupportedConnections?.find(e => e.NetherNetId)
 
-  if (!networkId) throw Error('Couldn\'t find a Nethernet ID to connect to.')
+  if (!connection) throw Error('Couldn\'t find a Nethernet ID to connect to.')
 
   await session.setActivity()
-  options.nethernet.networkId = BigInt(networkId)
+  if (session.current.properties.custom.nonces) {
+    const nonce = await getNonce(session, profile.xuid, controller.signal).catch(error => {
+      if (!client._closed) throw new Error('The host did not accept the player into its session', { cause: error })
+    })
+    if (client._closed) return
+    options.skinData = { ...options.skinData, Nonce: nonce }
+  }
+  if (connection.PmsgId) {
+    options.nethernet.networkId = connection.PmsgId
+    options.nethernet._signallingProtocol = 'jsonrpc'
+  } else {
+    options.nethernet.networkId = BigInt(connection.NetherNetId)
+  }
 }
 
 async function realmAuthenticate (options) {

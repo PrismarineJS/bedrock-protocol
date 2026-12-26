@@ -20,6 +20,11 @@ Get-AppxPackage -AllUsers | Where Name -Match ".*Minecraft.*" | Select Name,Inst
 
 Use the PackageFullName field in place of the `Microsoft.MinecraftUWP_8wekyb3d8bbwe` for the command above.
 
+## Minecraft 1.26.60 or newer can't join my server or relay (`InitialConnection-149`)
+
+These clients join an address over Nethernet, while servers and relays listen on RakNet by default. Create yours with
+`transport: 'nethernet'` and `nethernet: { signalling: 'http' }`. See [Nethernet transport](API.md#nethernet-transport).
+
 ## Replit
 
 Replit may [not support](https://github.com/PrismarineJS/bedrock-protocol/issues/363) the necessary outbound UDP connections required to connect to a Minecraft server. For further assistance using Replit, please contact Replit support or consider using an alternative hosting service if hosting locally is not possible.
