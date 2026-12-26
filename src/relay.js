@@ -60,6 +60,12 @@ class RelayPlayer extends Player {
     const params = des.data.params
     this.upInLog('->', name, params)
 
+    // Both sides need the shield ID to read and write items, also when a listener cancels this packet
+    if (params?.itemstates) {
+      this.updateItemPalette(params.itemstates)
+      this.upstream.updateItemPalette(params.itemstates)
+    }
+
     if (name === 'play_status' && params.status === 'login_success') return // Already sent this, this needs to be sent ASAP or client will disconnect
 
     if (debugging) { // some packet encode/decode testing stuff
